@@ -1,3 +1,4 @@
+import { enabled, workerOrigin } from './src/data/contact';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { defineConfig, type Plugin } from 'vite';
@@ -5,17 +6,19 @@ import react from '@vitejs/plugin-react';
 
 // Framer Motion and Radix need inline styles. Executable inline scripts are
 // allowed only by exact content hashes, never by 'unsafe-inline' or 'unsafe-eval'.
+const challenge = enabled ? " https://challenges.cloudflare.com" : "";
 function contentSecurityPolicy(html: string, includeFraming = false) {
  const hashes = [...html.matchAll(/<script\b(?![^>]*\bsrc\s*=)[^>]*>([\s\S]*?)<\/script>/gi)]
   .map(([, source]) => `'sha256-${createHash('sha256').update(source).digest('base64')}'`);
  return [
   "default-src 'none'",
-  `script-src 'self' ${hashes.join(' ')}`.trim(),
+  `script-src 'self' ${hashes.join(' ')}`.trim()+challenge,
   "script-src-attr 'none'",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data:",
   "font-src 'self'",
-  "connect-src 'self'",
+  "connect-src 'self'"+(enabled ? " "+workerOrigin : ""),
+  ...(enabled ? ["frame-src"+challenge] : []),
   "manifest-src 'self'",
   "base-uri 'none'",
   "object-src 'none'",

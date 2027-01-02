@@ -95,7 +95,7 @@ test('download menus and popups fit phones, tablets, and desktops',async({page})
  expect(errors).toEqual([]);
 });
 
-test('hero greeting fits phones, tablets, and desktops in both themes',async({browser})=>{
+test('hero identity fits phones, tablets, and desktops in both themes',async({browser})=>{
  const devices=[
   {width:320,height:568,touch:true},{width:360,height:800,touch:true},
   {width:390,height:844,touch:true},{width:430,height:932,touch:true},
@@ -112,19 +112,21 @@ test('hero greeting fits phones, tablets, and desktops in both themes',async({br
   await page.evaluate(()=>document.fonts.ready);
   for(const theme of ['dark','light']){
    await page.evaluate(theme=>document.documentElement.dataset.theme=theme,theme);
-   await expect(page.locator('.hero-intro')).toHaveText('HELLO WORLD, I’M NATHANAEL NYIRENDA');
-   await expect(page.locator('.hero-present')).toHaveText('I present to you');
+   await expect(page.locator('.hero-intro')).toHaveText('Software Engineer & Designer');
+   await expect(page.locator('.hero-present')).toContainText('Lusaka, Zambia');
    const layout=await page.evaluate(()=>{
+    const nameStyle=getComputedStyle(document.querySelector('.signature')!);
     const intro=document.querySelector('.hero-intro')!.getBoundingClientRect();
     const present=document.querySelector('.hero-present')!.getBoundingClientRect();
     const heading=document.querySelector('h1')!.getBoundingClientRect();
     const text=document.querySelector('.hero-intro > span')!.getBoundingClientRect();
-    return {overflow:document.documentElement.scrollWidth>innerWidth,
+    return {nameVisible:nameStyle.color!=='rgba(0, 0, 0, 0)'||nameStyle.backgroundColor!=='rgba(0, 0, 0, 0)'||nameStyle.backgroundImage!=='none',overflow:document.documentElement.scrollWidth>innerWidth,
      singleLine:intro.height<20,textFits:text.right<=intro.right+1,
      ordered:intro.bottom<=present.top&&present.bottom<=heading.top,
      colors:[...document.querySelectorAll('[class*=intro-code]')].map(el=>getComputedStyle(el).color)};
    });
    expect(layout.overflow,`${device.width}px ${theme}`).toBe(false);
+   expect(layout.nameVisible).toBe(true);
    expect(layout.singleLine).toBe(true);
    expect(layout.textFits).toBe(true);
    expect(layout.ordered).toBe(true);
@@ -156,7 +158,7 @@ test('responsive layout, project filter, dialogs, theme, and downloads',async({p
  await page.emulateMedia({reducedMotion:'reduce'});
  await page.goto('http://127.0.0.1:5173');
  await page.evaluate(()=>document.fonts.ready);
- await expect(page.getByRole('heading',{name:/Engineering/})).toBeVisible();
+ await expect(page.getByRole('heading',{level:1,name:'Nathanael Nyirenda',exact:true})).toBeVisible();
  for(const width of [360,390,768,1024,1440,1920]){await page.setViewportSize({width,height:900});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true)}
  await page.getByRole('button',{name:'Web',exact:true}).click();
  await expect(page.locator('.project-card')).toHaveCount(2);
