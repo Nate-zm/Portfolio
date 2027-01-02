@@ -2,6 +2,7 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 import App from './App';
 import './styles.css';
+import './studio.css';
 document.addEventListener('pointermove',event=>{
  if(event.pointerType!=='mouse'||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
  const target=(event.target as HTMLElement).closest<HTMLElement>('.glass,.magnetic');

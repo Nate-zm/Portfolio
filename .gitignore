@@ -40,3 +40,8 @@ coverage/
 .DS_Store
 Thumbs.db
 Desktop.ini
+
+# Worker secrets and local state
+.dev.vars*
+.wrangler/
+client_secret*.json
