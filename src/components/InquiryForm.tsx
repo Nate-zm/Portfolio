@@ -5,7 +5,7 @@ import { enabled as configured, workerOrigin, siteKey } from '../data/contact';
 import { content } from '../data/content';
 
 // Turnstile and Worker CORS are restricted to the published portfolio origin.
-const enabled = configured && window.location.origin === 'https://nate-zm.github.io';
+const canVerify = configured && window.location.origin === 'https://nate-zm.github.io';
 
 type Widget = {
   render: (el: HTMLElement, options: Record<string,unknown>) => string;
@@ -18,18 +18,34 @@ export default function InquiryForm({notify}:{notify:(message:string)=>void}) {
   const host=useRef<HTMLDivElement>(null);
   const widget=useRef<string>();
   const [active,setActive]=useState(false);
+  const [fallback,setFallback]=useState(false);
+  const enabled=canVerify && !fallback;
   const [token,setToken]=useState('');
   const [sending,setSending]=useState(false);
   const [status,setStatus]=useState('');
   useEffect(()=>{
+    if(!enabled || !active || token || sending) return;
+    const timer=window.setTimeout(()=>{
+      setStatus('Verification timed out. Continue in your email app to send your message.');
+      setFallback(true);
+    },20000);
+    return ()=>window.clearTimeout(timer);
+  },[enabled,active,token,sending]);
+  useEffect(()=>{
     if(!enabled || !active || !host.current) return;
-    const fail=()=>{setToken('');setStatus('Verification unavailable. Please use the email link.');};
+    const fail=()=>{
+      setToken('');
+      setStatus('Verification unavailable. Continue in your email app to send your message.');
+      setFallback(true);
+    };
     const mount=()=>{
       if(!host.current || !window.turnstile) return fail();
-      widget.current=window.turnstile.render(host.current,{
-        sitekey:siteKey,action:'contact',size:'flexible',callback:setToken,
-        'expired-callback':()=>setToken(''),'error-callback':fail
-      });
+      try {
+        widget.current=window.turnstile.render(host.current,{
+          sitekey:siteKey,action:'contact',size:'flexible',callback:setToken,
+          'expired-callback':()=>setToken(''),'error-callback':fail
+        });
+      } catch { fail(); }
     };
     const script=document.createElement('script');
     if(window.turnstile) mount();
@@ -43,8 +59,9 @@ export default function InquiryForm({notify}:{notify:(message:string)=>void}) {
       script.onload=script.onerror=null;
       script.remove();
       if(widget.current) window.turnstile?.remove(widget.current);
+      widget.current=undefined;
     };
-  },[active]);
+  },[active,enabled]);
 
   async function submit(event:FormEvent<HTMLFormElement>){
     event.preventDefault();
@@ -55,6 +72,7 @@ export default function InquiryForm({notify}:{notify:(message:string)=>void}) {
     const message=String(data.get('message')).trim();
     if(!name || message.length<10) return setStatus('Enter your name and at least 10 characters of message text.');
     if(!enabled){
+      setStatus('Send the draft in your email app. If it did not open, email '+content.email+' directly.');
       window.location.href='mailto:'+content.email+'?subject='+encodeURIComponent('Portfolio inquiry from '+name)+'&body='+encodeURIComponent(message+'\n\nReply to: '+email);
       notify('Opening your email app. Send the message there.');
       return;
@@ -62,6 +80,7 @@ export default function InquiryForm({notify}:{notify:(message:string)=>void}) {
     if(!token || sending) return;
     setSending(true);
     setStatus('Sending your message…');
+    let resetVerification=true;
     const controller=new AbortController();
     const timeout=window.setTimeout(()=>controller.abort(),30000);
     try {
@@ -80,12 +99,14 @@ export default function InquiryForm({notify}:{notify:(message:string)=>void}) {
       } else if(response.status===400) setStatus('Check your name, email address and message.');
       else throw new Error('Unconfirmed');
     } catch {
-      setStatus('Could not confirm delivery. Your message is still here. Try again later or use the email link.');
+      resetVerification=false;
+      setFallback(true);
+      setStatus('Delivery unconfirmed. Your message is still here. You can continue in your email app.');
     } finally {
       window.clearTimeout(timeout);
       setSending(false);
       setToken('');
-      if(widget.current) window.turnstile?.reset(widget.current);
+      if(resetVerification && widget.current) window.turnstile?.reset(widget.current);
     }
   }
   return <form className="contact-form" onFocus={()=>setActive(true)} onSubmit={submit}>
